@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jogo da Velha</title>
-<meta name="claude:search" content="Jogo da velha (tic-tac-toe) animado para jogar no navegador, contra um amigo ou contra a CPU em três níveis de dificuldade. Tem partida avulsa, campeonato melhor de 3 ou de 5, modo infinito em que a marca mais antiga some, jogada relâmpago com cronômetro, desfazer, placar e histórico. Visual de brinquedo em azul forte com X coral e O amarelo, traços desenhados, linha de vitória e confete.">
+<meta name="claude:search" content="Jogo da velha (tic-tac-toe) animado para jogar no navegador, contra um amigo ou contra a CPU em três níveis de dificuldade. Tem partida avulsa, campeonato melhor de 3 ou de 5, modo infinito em que a marca mais antiga some, jogada relâmpago com cronômetro, desfazer, placar e histórico, e uma trilha sonora gerada na hora que fica mais rápida e intensa quando a partida aperta. Visual de brinquedo em azul forte com X coral e O amarelo, traços desenhados, linha de vitória e confete.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
@@ -55,8 +55,20 @@ main{max-width:1240px;margin:0 auto;padding:12px 20px 40px;display:grid;gap:22px
 .timer.show{visibility:visible}
 .timer i{display:block;height:100%;width:100%;background:#fff;border-radius:8px}
 .timer.hurry i{background:var(--x)}
+.vibe{display:flex;align-items:flex-end;gap:3px;height:44px;padding:0 12px;border-radius:14px;background:rgba(255,255,255,.16);color:#fff;font-weight:800;font-size:13px;align-items:center}
+.vibe[hidden]{display:none}
+.vibe i{width:5px;border-radius:3px;background:rgba(255,255,255,.3);transition:background .4s,height .4s}
+.vibe i:nth-child(1){height:8px}.vibe i:nth-child(2){height:12px}.vibe i:nth-child(3){height:16px}.vibe i:nth-child(4){height:20px}
+.vibe span{margin-left:6px;min-width:6.5em}
+.vibe[data-l="0"] i:nth-child(-n+1),.vibe[data-l="1"] i:nth-child(-n+2),.vibe[data-l="2"] i:nth-child(-n+3),.vibe[data-l="3"] i{background:#fff}
+.vibe[data-l="2"] i:nth-child(-n+3){background:var(--o)}
+.vibe[data-l="3"] i{background:var(--x);animation:eq .5s ease-in-out infinite alternate}
+.vibe[data-l="3"] i:nth-child(2n){animation-delay:.25s}
+@keyframes eq{to{transform:scaleY(.5)}}
+.wrap.beat{animation:beat .22s ease-out}
+@keyframes beat{30%{transform:scale(calc(1 + var(--t,0) * .018))}}
 .wrap{position:relative;width:min(100%,520px)}
-.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px;background:var(--frame);border-radius:30px;box-shadow:0 10px 0 var(--bg2),var(--shadow)}
+.board{transition:box-shadow .6s;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px;background:var(--frame);border-radius:30px;box-shadow:0 10px 0 var(--bg2),var(--shadow),0 0 calc(var(--t,0) * 80px) calc(var(--t,0) * 16px - 4px) rgba(255,77,109,calc(var(--t,0) * 1.1 - .15))}
 .cell{aspect-ratio:1;border:0;border-radius:20px;background:var(--tile);cursor:pointer;display:grid;place-items:center;padding:0;position:relative;transition:background .2s,transform .15s;overflow:hidden}
 .cell:hover{background:var(--tile2)}
 .cell:active{transform:scale(.95)}
@@ -165,7 +177,9 @@ footer{color:#fff;opacity:.7;text-align:center;font-size:13px;padding:0 20px 24p
 <header>
   <h1>Jogo da Velha</h1>
   <p>Contra um amigo ou contra a CPU, em partida avulsa ou campeonato.</p>
-  <button class="icon" id="snd" type="button" aria-label="Som ligado" title="Som"></button>
+  <div class="vibe" id="vibe" data-l="0" title="Clima da partida: a música acompanha"><i></i><i></i><i></i><i></i><span>Calmo</span></div>
+  <button class="icon" id="mus" type="button" aria-label="Música ligada" title="Música"></button>
+  <button class="icon" id="snd" type="button" aria-label="Som ligado" title="Efeitos sonoros"></button>
 </header>
 
 <main>
@@ -259,7 +273,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const S = Object.assign({mode:'cpu', diff:'medio', fmt:1, variant:'classico', blitz:false, sound:true, nX:'Você', nO:'Amigo'}, store.get('velha.cfg', {}));
+const S = Object.assign({mode:'cpu', diff:'medio', fmt:1, variant:'classico', blitz:false, sound:true, music:true, nX:'Você', nO:'Amigo'}, store.get('velha.cfg', {}));
 const ST = Object.assign({X:0, O:0, E:0, T:0, log:[]}, store.get('velha.stats', {}));
 const DIFF = {facil:'fácil', medio:'médio', dificil:'impossível'};
 const BLITZ = 8000;
@@ -338,7 +352,7 @@ let ac = null;
 function tone(f, d = .12, type = 'triangle', t0 = 0, vol = .14) {
   if (!S.sound) return;
   try {
-    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    getAC();
     const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + t0;
     o.type = type; o.frequency.setValueAtTime(f, t);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
@@ -361,6 +375,162 @@ const sndIcon = () => {
     : '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
   $('#snd').setAttribute('aria-label', S.sound ? 'Som ligado' : 'Som desligado');
 };
+
+/* ---------- trilha sonora adaptativa ----------
+   Música gerada em tempo real. A "tensão" (0 a 1) sobe com o andamento da
+   partida, ameaças de vitória, match point e cronômetro acabando; com ela
+   sobem o andamento (92 a 152 BPM), o brilho do baixo e as camadas. */
+const getAC = () => (ac = ac || new (window.AudioContext || window.webkitAudioContext)());
+const M = {t:.1, target:.1, step:0, next:0, timer:0, out:null, noise:null, hurry:false, lvl:-1};
+const hz = m => 440 * 2 ** ((m - 69) / 12);
+const PROG = [ // Lá menor: Am F C G
+  {root:45, arp:[69, 72, 76, 81]},
+  {root:41, arp:[65, 69, 72, 77]},
+  {root:48, arp:[64, 67, 72, 76]},
+  {root:43, arp:[62, 67, 71, 74]}
+];
+// melodia (graus em midi) por compasso, 16 passos; 0 = pausa
+const MEL = [
+  [76,0,0,76,0,0,79,0,81,0,79,0,76,0,74,0],
+  [72,0,0,72,0,0,74,0,76,0,0,0,72,0,0,0],
+  [72,0,0,74,0,0,76,0,79,0,76,0,74,0,72,0],
+  [74,0,0,71,0,0,74,0,79,0,0,0,83,0,81,0]
+];
+const VIBES = ['Calmo', 'Esquentando', 'Tenso', 'Eletrizante'];
+
+function mOut() {
+  const a = getAC();
+  if (!M.out) {
+    const comp = a.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.ratio.value = 4;
+    M.out = a.createGain(); M.out.gain.value = .55;
+    M.out.connect(comp).connect(a.destination);
+    const len = a.sampleRate;
+    M.noise = a.createBuffer(1, len, a.sampleRate);
+    const d = M.noise.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return M.out;
+}
+function env(g, t, v, a, d) {
+  g.gain.setValueAtTime(.0001, t);
+  g.gain.linearRampToValueAtTime(v, t + a);
+  g.gain.exponentialRampToValueAtTime(.0001, t + a + d);
+}
+function osc(type, f, t, v, a, d, filt) {
+  const c = getAC(), o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  env(g, t, v, a, d);
+  let n = o.connect(g);
+  if (filt) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = filt; n = g.connect(fl); }
+  n.connect(mOut()); o.start(t); o.stop(t + a + d + .05);
+  return o;
+}
+function noise(t, v, d, hp, sweepTo) {
+  const c = getAC(), s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  s.buffer = M.noise; f.type = 'highpass'; f.frequency.setValueAtTime(hp, t);
+  if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + d);
+  if (sweepTo) { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + d); g.gain.linearRampToValueAtTime(.0001, t + d + .02); }
+  else env(g, t, v, .001, d);
+  s.connect(f).connect(g).connect(mOut()); s.start(t, Math.random() * .5); s.stop(t + d + .05);
+}
+function kick(t, v = .9) {
+  const c = getAC(), o = c.createOscillator(), g = c.createGain();
+  o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + .14);
+  env(g, t, v, .002, .32);
+  o.connect(g).connect(mOut()); o.start(t); o.stop(t + .4);
+}
+function snare(t, v = .35) { noise(t, v, .16, 1400); osc('triangle', 185, t, v * .6, .001, .1); }
+function hat(t, v = .12) { noise(t, v, .035, 7500); }
+
+function playStep(s, t, dur) {
+  const T = M.t, bar = Math.floor(s / 16) % 4, b = s % 16, ch = PROG[bar];
+  // pad (sempre)
+  if (b === 0) ch.arp.slice(0, 3).forEach(m => osc('triangle', hz(m - 12), t, .045 * (1 - T * .35), .25, dur * 15, 1800));
+  // baixo
+  const cut = 350 + T * 1500;
+  if (T < .5 ? b % 8 === 0 || (T > .25 && b % 4 === 0) : b % 2 === 0)
+    osc('sawtooth', hz(ch.root + (T > .5 && b % 4 === 2 ? 12 : 0)), t, .16, .005, dur * (T > .5 ? 1.6 : 3.5), cut);
+  // bateria
+  if ((T > .18 && b % 4 === 0) || b === 0) kick(t, T > .18 ? .85 : .5);
+  if (T > .72 && (b === 10 || b === 7)) kick(t, .55);
+  if (T > .38 && (b === 4 || b === 12)) snare(t);
+  if (T > .82 && b === 15) snare(t, .14);
+  if (T > .82 && bar === 3 && b >= 12) snare(t, .1 + (b - 12) * .06);
+  if (T > .22 && (T > .6 || b % 2 === 0)) hat(t, b % 4 === 2 ? .13 : (b % 2 ? .05 : .08));
+  // arpejo
+  if (T > .45 && (T > .7 || b % 2 === 0)) {
+    const seq = T > .85 ? [0, 1, 2, 3, 2, 1] : [0, 1, 2, 1];
+    osc('square', hz(ch.arp[seq[s % seq.length]]), t, .035 + T * .02, .003, dur * .9, 1200 + T * 2600);
+  }
+  // melodia
+  if (T > .62 && MEL[bar][b]) osc('triangle', hz(MEL[bar][b] + (T > .9 ? 12 : 0)), t, .09, .01, dur * 2.6, 3500);
+  // subida antes da virada do ciclo
+  if (T > .85 && bar === 3 && b === 0) noise(t, .12, dur * 16, 400, 6000);
+  // pulso visual no tempo
+  if (b % 4 === 0 && T > .5) setTimeout(() => replay($('#wrap'), 'beat'), Math.max(0, (t - ac.currentTime) * 1000));
+}
+function sched() {
+  while (M.next < ac.currentTime + .12) {
+    const dur = 60 / (92 + 60 * M.t) / 4;
+    playStep(M.step, M.next, dur);
+    M.next += dur;
+    M.step = (M.step + 1) % 64;
+    M.t += (M.target - M.t) * .12;
+  }
+  const lvl = Math.min(3, Math.floor(M.t * 4));
+  if (lvl !== M.lvl) {
+    M.lvl = lvl;
+    $('#vibe').dataset.l = lvl;
+    $('#vibe span').textContent = VIBES[lvl];
+  }
+  document.documentElement.style.setProperty('--t', M.t.toFixed(3));
+}
+function mStart() {
+  if (!S.music || M.timer) return;
+  try {
+    const a = getAC(); if (a.state === 'suspended') a.resume();
+    mOut(); M.next = a.currentTime + .06; M.timer = setInterval(sched, 25);
+  } catch (e) {}
+}
+function mStop() { clearInterval(M.timer); M.timer = 0; }
+function tension() {
+  if (!G || G.over) return .08;
+  const inf = S.variant === 'infinito', cap = inf ? 14 : 9;
+  let t = .1 + Math.min(G.moves, cap) / cap * .36;
+  const th = {X:0, O:0};
+  for (const l of LINES) {
+    const v = l.map(i => G.b[i]);
+    for (const p of ['X', 'O']) if (v.filter(x => x === p).length === 2 && v.includes('')) th[p]++;
+  }
+  t += Math.min(th.X + th.O, 3) * .14;
+  if (th.X && th.O) t += .08;
+  if (th[G.turn]) t += .06;
+  if (S.fmt > 1) {
+    const maj = Math.floor(S.fmt / 2) + 1, mx = G.pts.X === maj - 1, mo = G.pts.O === maj - 1;
+    if (mx || mo) t += .1;
+    if (mx && mo) t += .12;
+  }
+  if (M.hurry) t += .14;
+  return Math.max(0, Math.min(1, t));
+}
+function mood() { M.target = tension(); }
+function duck(long) {
+  if (!M.out) return;
+  const g = M.out.gain, n = ac.currentTime;
+  g.cancelScheduledValues(n); g.setValueAtTime(g.value, n);
+  g.linearRampToValueAtTime(.08, n + .15);
+  g.linearRampToValueAtTime(.55, n + (long ? 4 : 2.4));
+}
+const musIcon = () => {
+  $('#mus').innerHTML = S.music
+    ? '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>'
+    : '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path d="M3 3l18 18"/></svg>';
+  $('#mus').setAttribute('aria-label', S.music ? 'Música ligada' : 'Música desligada');
+  $('#vibe').hidden = !S.music;
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) mStop(); else if (M.out) mStart(); });
+['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, function first() { mStart(); removeEventListener(ev, first); }));
 
 /* ---------- confete ---------- */
 const cv = $('#fx'), cx = cv.getContext('2d');
@@ -443,6 +613,7 @@ function hud() {
   }
   $('#pips').innerHTML = S.fmt > 1 ? Array.from({length:S.fmt}, (_, k) => `<span class="${G.results[k] || ''}" title="Partida ${k + 1}"></span>`).join('') : '';
   $('#undo').disabled = G.over || !G.hist.length;
+  mood();
   $('#next').textContent = G.over && !G.seriesOver ? 'Próxima partida' : (S.fmt > 1 ? (G.over ? 'Novo campeonato' : 'Reiniciar campeonato') : 'Nova partida');
 }
 function drawLine(l, anim) {
@@ -464,7 +635,7 @@ addEventListener('resize', () => {
 });
 
 /* ---------- cronômetro ---------- */
-function stopTimer() { timers.forEach(clearTimeout); timers = []; $('#timer').classList.remove('show', 'hurry'); }
+function stopTimer() { timers.forEach(clearTimeout); timers = []; M.hurry = false; $('#timer').classList.remove('show', 'hurry'); }
 function startTimer() {
   stopTimer();
   if (!S.blitz || G.over || isCpu()) return;
@@ -472,7 +643,7 @@ function startTimer() {
   t.classList.add('show');
   bar.style.transition = 'none'; bar.style.width = '100%'; void bar.offsetWidth;
   bar.style.transition = `width ${BLITZ}ms linear`; bar.style.width = '0%';
-  timers.push(setTimeout(() => t.classList.add('hurry'), BLITZ - 3000));
+  timers.push(setTimeout(() => { t.classList.add('hurry'); M.hurry = true; mood(); }, BLITZ - 3000));
   for (let s = 3; s >= 1; s--) timers.push(setTimeout(sfx.tick, BLITZ - s * 1000));
   timers.push(setTimeout(() => { toast('Tempo esgotado! Casa sorteada.'); play(pick(empties(G.b)), 'tempo'); }, BLITZ));
 }
@@ -537,6 +708,7 @@ function finish(p, line) {
   const maj = Math.floor(S.fmt / 2) + 1;
   G.seriesOver = S.fmt === 1 || G.pts.X >= maj || G.pts.O >= maj || G.round >= S.fmt;
   hud();
+  duck(G.seriesOver && S.fmt > 1);
   ovT = setTimeout(showResult, p ? 1300 : 900);
 }
 
@@ -652,6 +824,7 @@ $('#next').addEventListener('click', () => {
   if (S.fmt > 1) return newSeries();
   nextRound();
 });
+$('#mus').addEventListener('click', () => { S.music = !S.music; store.set('velha.cfg', S); musIcon(); if (S.music) mStart(); else mStop(); });
 $('#snd').addEventListener('click', () => { S.sound = !S.sound; store.set('velha.cfg', S); sndIcon(); tone(660, .08); });
 addEventListener('keydown', e => {
   if (e.target.closest('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -661,7 +834,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'n' || e.key === 'N') $('#next').click();
 });
 
-sndIcon(); fillForm(); stats(); newSeries();
+sndIcon(); musIcon(); fillForm(); stats(); newSeries();
 }
 </script>
 </body>

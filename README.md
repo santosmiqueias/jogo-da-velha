@@ -13,5 +13,6 @@ Criando um jogo da velha do início.
 - **Modo Infinito:** cada jogador mantém só 3 marcas; ao colocar a 4ª, a mais antiga some (ela pisca antes de sumir). Não existe "dar velha".
 - **Jogada relâmpago:** 8 segundos por jogada, com barra de tempo; se acabar, uma casa é sorteada.
 - **Animações:** traços de X e O desenhados, linha de vitória, confete, tabuleiro que treme na jogada inválida e balança no empate, troféu do campeão.
-- **Sons** sintetizados (podem ser desligados), **desfazer**, teclado (1–9, setas, U, N).
+- **Trilha sonora adaptativa:** música gerada na hora (Web Audio) que acompanha o clima da partida. Começa calma e, conforme o tabuleiro enche, surgem ameaças de vitória, chega o match point ou o cronômetro aperta, ganha bateria, arpejo, melodia e velocidade (de 92 a 152 BPM). O medidor "Clima" no topo mostra o nível e o tabuleiro pulsa e brilha no ritmo.
+- **Efeitos sonoros** sintetizados (música e efeitos têm botões separados), **desfazer**, teclado (1–9, setas, U, N).
 - **Placar geral** com percentuais e histórico das últimas partidas, salvo no navegador.
