@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jogo da Velha</title>
+<meta name="claude:search" content="Jogo da velha (tic-tac-toe) animado para jogar no navegador, contra um amigo ou contra a CPU em três níveis de dificuldade. Tem partida avulsa, campeonato melhor de 3 ou de 5, modo infinito em que a marca mais antiga some, jogada relâmpago com cronômetro, desfazer, placar e histórico. Visual de brinquedo em azul forte com X coral e O amarelo, traços desenhados, linha de vitória e confete.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#2347ff,#0e1a7a);
+--bg2:light-dark(#1a37d6,#0a1462);
+--ink:light-dark(#151735,#eef0ff);
+--muted:light-dark(#5b6190,#b7bff5);
+--card:light-dark(#ffffff,#16239a);
+--tile:light-dark(#eef1ff,#1f2fb0);
+--tile2:light-dark(#dfe4ff,#2a3cc4);
+--frame:light-dark(#cfd6ff,#2b3cc0);
+--x:#ff4d6d;--o:light-dark(#f0a000,#ffc53d);
+--shadow:0 18px 40px -18px rgba(5,10,60,.6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button,input{font:inherit;color:inherit}
+h1,h2,h3{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0}
+header{color:#fff;max-width:1240px;margin:0 auto;padding:20px 20px 4px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header h1{font-size:clamp(34px,6vw,52px);letter-spacing:.5px;text-shadow:0 4px 0 var(--bg2)}
+header p{margin:0;opacity:.85;font-weight:700;flex:1 1 220px}
+.icon{width:44px;height:44px;border-radius:14px;border:0;background:rgba(255,255,255,.16);color:#fff;cursor:pointer;display:grid;place-items:center}
+.icon:hover{background:rgba(255,255,255,.26)}
+.icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+main{max-width:1240px;margin:0 auto;padding:12px 20px 40px;display:grid;gap:22px}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 370px;align-items:start}}
+.stage{display:grid;gap:14px;justify-items:center}
+.hud{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;width:min(100%,520px);align-items:stretch}
+.pl{background:var(--card);border-radius:20px;padding:10px 14px;display:flex;align-items:center;gap:10px;box-shadow:var(--shadow);transition:transform .3s cubic-bezier(.3,1.6,.5,1),box-shadow .3s;position:relative}
+.pl.O{flex-direction:row-reverse;text-align:end}
+.pl .sym{width:38px;height:38px;flex:none}
+.pl .nm{font-weight:800;font-size:15px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.pl .sc{font-family:"Lilita One";font-size:34px;line-height:1}
+.pl.on{transform:translateY(-6px) scale(1.04)}
+.pl.X.on{box-shadow:0 0 0 4px var(--x),var(--shadow)}
+.pl.O.on{box-shadow:0 0 0 4px var(--o),var(--shadow)}
+.bump{animation:bump .5s cubic-bezier(.3,1.8,.5,1)}
+@keyframes bump{40%{transform:scale(1.6)}}
+.mid{color:#fff;text-align:center;display:grid;align-content:center;font-weight:800;font-size:13px;line-height:1.3;padding:0 4px}
+.mid b{font-family:"Lilita One";font-weight:400;font-size:22px;display:block}
+.status{color:#fff;font-weight:900;font-size:clamp(18px,3.4vw,24px);min-height:1.5em;text-align:center;display:flex;align-items:center;gap:8px}
+.status .dot{width:14px;height:14px;border-radius:50%;flex:none}
+.dots::after{content:"";animation:dots 1.2s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.timer{width:min(100%,520px);height:8px;border-radius:8px;background:rgba(255,255,255,.2);overflow:hidden;visibility:hidden}
+.timer.show{visibility:visible}
+.timer i{display:block;height:100%;width:100%;background:#fff;border-radius:8px}
+.timer.hurry i{background:var(--x)}
+.wrap{position:relative;width:min(100%,520px)}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px;background:var(--frame);border-radius:30px;box-shadow:0 10px 0 var(--bg2),var(--shadow)}
+.cell{aspect-ratio:1;border:0;border-radius:20px;background:var(--tile);cursor:pointer;display:grid;place-items:center;padding:0;position:relative;transition:background .2s,transform .15s;overflow:hidden}
+.cell:hover{background:var(--tile2)}
+.cell:active{transform:scale(.95)}
+.cell:focus-visible{outline:4px solid var(--bg);outline-offset:2px;z-index:1}
+.board.lock .cell{cursor:default}
+.board:not(.lock) .cell:empty:hover::after{font-family:"Lilita One";font-size:clamp(40px,12vw,96px);opacity:.28;line-height:1}
+.board[data-turn=X]:not(.lock) .cell:empty:hover::after{content:"✕";color:var(--x)}
+.board[data-turn=O]:not(.lock) .cell:empty:hover::after{content:"◯";color:var(--o)}
+.mk{width:74%;height:74%;fill:none;stroke-width:13;stroke-linecap:round;overflow:visible}
+.mk.x{stroke:var(--x)}.mk.o{stroke:var(--o)}
+.mk path,.mk circle{stroke-dasharray:1 1}
+.mk.draw{animation:pop .5s cubic-bezier(.3,1.7,.5,1)}
+.mk.draw path:first-child{animation:dr .25s ease-out both}
+.mk.draw path:last-child{animation:dr .25s .17s ease-out both}
+.mk.draw circle{animation:dr .42s ease-out both}
+@keyframes dr{from{stroke-dashoffset:1}}
+@keyframes pop{from{transform:scale(.55) rotate(-12deg)}}
+.mk.gone{animation:gone .45s ease-in forwards}
+@keyframes gone{to{opacity:0;transform:scale(.2) rotate(40deg)}}
+.cell.old .mk{animation:blink 1s ease-in-out infinite}
+.cell.old{box-shadow:inset 0 0 0 3px currentColor;color:var(--muted)}
+@keyframes blink{50%{opacity:.25}}
+.cell.win{animation:winp .7s .25s cubic-bezier(.3,1.6,.5,1) both}
+.board.wX .cell.win{background:color-mix(in srgb,var(--x) 22%,var(--tile))}
+.board.wO .cell.win{background:color-mix(in srgb,var(--o) 26%,var(--tile))}
+@keyframes winp{40%{transform:scale(1.1)}}
+.board.dim .cell:not(.win) .mk{opacity:.35;transition:opacity .5s}
+.board.enter .cell{animation:cin .45s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(var(--k)*45ms)}
+@keyframes cin{from{transform:scale(.3) rotate(-20deg);opacity:0}}
+.board.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
+.board.wobble{animation:wob .8s}
+@keyframes wob{20%{transform:rotate(-3deg)}45%{transform:rotate(3deg)}70%{transform:rotate(-1.5deg)}}
+.wline{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.wline line{stroke-linecap:round;stroke-dasharray:1 1}
+.wline .a{stroke:#fff;stroke-width:22}
+.wline .b{stroke-width:12}
+.wline.draw line{animation:dr .5s cubic-bezier(.6,0,.3,1) both}
+.pips{display:flex;gap:8px;justify-content:center;min-height:18px}
+.pips span{width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.22);transition:background .3s,transform .3s}
+.pips .X{background:var(--x);transform:scale(1.15)}.pips .O{background:var(--o);transform:scale(1.15)}.pips .E{background:#fff}
+.actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.btn{min-height:46px;padding:0 20px;border-radius:14px;border:0;font-weight:900;cursor:pointer;background:rgba(255,255,255,.16);color:#fff;display:inline-flex;align-items:center;gap:8px;transition:transform .15s,background .2s}
+.btn:hover{background:rgba(255,255,255,.26)}
+.btn:active{transform:scale(.96)}
+.btn:disabled{opacity:.4;cursor:default;transform:none}
+.btn.go{background:#fff;color:#1a37d6;box-shadow:0 5px 0 rgba(0,0,0,.18)}
+.btn.go:hover{background:#f1f3ff}
+.btn:focus-visible,.seg label:focus-within,.icon:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.keys{color:#fff;opacity:.7;font-size:13px;text-align:center;margin:0}
+aside{display:grid;gap:16px}
+.card{background:var(--card);border-radius:24px;padding:18px;box-shadow:var(--shadow)}
+.card h2{font-size:24px;margin-bottom:12px}
+.f{display:grid;gap:6px;margin-bottom:14px}
+.f>span{font-weight:800;font-size:14px;color:var(--muted)}
+.seg{display:flex;background:var(--tile);border-radius:14px;padding:4px;gap:4px;flex-wrap:wrap}
+.seg label{flex:1 1 0;position:relative;cursor:pointer;border-radius:11px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:grid;place-items:center;min-height:40px;padding:0 8px;border-radius:11px;font-weight:800;font-size:14px;text-align:center;line-height:1.15;transition:background .2s,color .2s;white-space:nowrap}
+.seg input:checked+span{background:var(--bg);color:#fff;box-shadow:0 3px 0 var(--bg2)}
+.names{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.names label{display:grid;gap:4px;font-size:13px;font-weight:800;color:var(--muted)}
+.names input{font-size:16px;min-height:44px;border-radius:12px;border:2px solid var(--tile2);background:var(--tile);padding:0 12px;width:100%;font-weight:700}
+.names input:focus{outline:none;border-color:var(--bg)}
+.names input:disabled{opacity:.55}
+.chk{display:flex;gap:10px;align-items:center;font-weight:800;cursor:pointer;margin-bottom:6px}
+.chk input{width:22px;height:22px;accent-color:var(--bg)}
+.hint{font-size:13px;color:var(--muted);margin:0 0 14px}
+.card .btn.go{width:100%;justify-content:center;background:var(--bg);color:#fff;box-shadow:0 5px 0 var(--bg2)}
+.bars{display:grid;gap:10px}
+.bar{display:grid;gap:4px}
+.bar div{display:flex;justify-content:space-between;font-weight:800;font-size:14px}
+.bar em{font-style:normal;color:var(--muted)}
+.bar i{display:block;height:12px;border-radius:12px;background:var(--tile)}
+.bar i b{display:block;height:100%;border-radius:12px;width:0;transition:width .8s cubic-bezier(.3,1.2,.5,1)}
+.tot{display:flex;align-items:baseline;gap:8px;margin:2px 0 14px}
+.tot b{font-family:"Lilita One";font-weight:400;font-size:44px;line-height:1;color:var(--bg)}
+:root[data-theme=dark] .tot b{color:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tot b{color:#fff}}
+.log{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:6px;font-size:14px}
+.log li{display:flex;gap:8px;align-items:center;background:var(--tile);border-radius:12px;padding:7px 10px}
+.log li .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.log li span{flex:1;font-weight:700}
+.log li time{color:var(--muted);font-size:13px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lnk{background:none;border:0;color:var(--muted);font-weight:800;font-size:13px;cursor:pointer;min-height:44px;padding:0 6px;text-decoration:underline}
+.ov{position:fixed;inset:0;background:rgba(6,12,70,.55);display:grid;place-items:center;padding:20px;z-index:20;opacity:0;pointer-events:none;transition:opacity .3s}
+.ov.show{opacity:1;pointer-events:auto}
+.dlg{background:var(--card);border-radius:30px;padding:28px 24px 22px;max-width:420px;width:100%;text-align:center;box-shadow:0 30px 60px -20px rgba(0,0,0,.6);transform:scale(.7) translateY(30px);transition:transform .45s cubic-bezier(.3,1.6,.5,1)}
+.ov.show .dlg{transform:none}
+.dlg .big{width:96px;height:96px;margin:-76px auto 8px;background:var(--card);border-radius:50%;display:grid;place-items:center;box-shadow:var(--shadow)}
+.dlg .big svg{width:62%;height:62%}
+.dlg h2{font-size:clamp(30px,7vw,40px);margin-bottom:6px}
+.dlg p{margin:0 0 18px;color:var(--muted);font-weight:700}
+.dlg .actions .btn{background:var(--tile);color:var(--ink)}
+.dlg .actions .btn.go{background:var(--bg);color:#fff;box-shadow:0 5px 0 var(--bg2)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:#151735;color:#fff;font-weight:800;padding:12px 20px;border-radius:14px;z-index:30;transition:transform .35s cubic-bezier(.3,1.5,.5,1);max-width:calc(100% - 32px);text-align:center}
+.toast.show{transform:translate(-50%,0)}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:25}
+footer{color:#fff;opacity:.7;text-align:center;font-size:13px;padding:0 20px 24px}
+@media(max-width:480px){.board{gap:8px;padding:10px;border-radius:24px}.cell{border-radius:14px}.pl{padding:8px 10px;gap:6px}.pl .sym{width:28px;height:28px}.pl .sc{font-size:28px}.pl .nm{font-size:13px}.mid{font-size:11px;padding:0}.mid b{font-size:18px}.hud{gap:6px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Jogo da Velha</h1>
+  <p>Contra um amigo ou contra a CPU, em partida avulsa ou campeonato.</p>
+  <button class="icon" id="snd" type="button" aria-label="Som ligado" title="Som"></button>
+</header>
+
+<main>
+  <section class="stage" aria-label="Tabuleiro">
+    <div class="hud">
+      <div class="pl X" id="pX"><svg class="sym mk x" viewBox="0 0 100 100"><path d="M24 24L76 76"/><path d="M76 24L24 76"/></svg><span class="nm" id="nX">Jogador X</span><span class="sc" id="sX">0</span></div>
+      <div class="mid" id="mid"><b>1</b>partida</div>
+      <div class="pl O" id="pO"><svg class="sym mk o" viewBox="0 0 100 100"><circle cx="50" cy="50" r="28" transform="rotate(-90 50 50)"/></svg><span class="nm" id="nO">Jogador O</span><span class="sc" id="sO">0</span></div>
+    </div>
+    <div class="status" id="status" aria-live="polite"></div>
+    <div class="timer" id="timer"><i id="tbar"></i></div>
+    <div class="wrap" id="wrap">
+      <div class="board" id="board" role="grid" aria-label="Tabuleiro 3 por 3"></div>
+      <svg class="wline" id="wline" aria-hidden="true"></svg>
+    </div>
+    <div class="pips" id="pips"></div>
+    <div class="actions">
+      <button class="btn" id="undo" type="button">↶ Desfazer</button>
+      <button class="btn go" id="next" type="button">Nova partida</button>
+    </div>
+    <p class="keys">Teclas 1 a 9 marcam as casas (linha por linha) · U desfaz · N nova partida</p>
+  </section>
+
+  <aside>
+    <form class="card" id="cfg">
+      <h2>Configurar jogo</h2>
+      <div class="f"><span>Adversário</span>
+        <div class="seg">
+          <label><input type="radio" name="mode" value="cpu"><span>Contra a CPU</span></label>
+          <label><input type="radio" name="mode" value="pvp"><span>2 jogadores</span></label>
+        </div>
+      </div>
+      <div class="f" id="fdiff"><span>Dificuldade da CPU</span>
+        <div class="seg">
+          <label><input type="radio" name="diff" value="facil"><span>Fácil</span></label>
+          <label><input type="radio" name="diff" value="medio"><span>Médio</span></label>
+          <label><input type="radio" name="diff" value="dificil"><span>Impossível</span></label>
+        </div>
+      </div>
+      <div class="f"><span>Formato</span>
+        <div class="seg">
+          <label><input type="radio" name="fmt" value="1"><span>Avulsa</span></label>
+          <label><input type="radio" name="fmt" value="3"><span>Melhor de 3</span></label>
+          <label><input type="radio" name="fmt" value="5"><span>Melhor de 5</span></label>
+        </div>
+      </div>
+      <div class="f"><span>Regras</span>
+        <div class="seg">
+          <label><input type="radio" name="variant" value="classico"><span>Clássico</span></label>
+          <label><input type="radio" name="variant" value="infinito"><span>Infinito</span></label>
+        </div>
+      </div>
+      <p class="hint" id="vhint"></p>
+      <label class="chk"><input type="checkbox" name="blitz"> Jogada relâmpago (8 segundos)</label>
+      <p class="hint">Se o tempo acabar, uma casa aleatória é marcada por você.</p>
+      <div class="names f">
+        <label>Nome do X<input name="nX" maxlength="16" autocomplete="off"></label>
+        <label>Nome do O<input name="nO" maxlength="16" autocomplete="off"></label>
+      </div>
+      <button class="btn go" type="submit">Começar</button>
+    </form>
+
+    <section class="card">
+      <div class="row"><h2>Placar geral</h2><button class="lnk" id="reset" type="button">Zerar</button></div>
+      <div class="tot"><b id="tot">0</b><span>partidas jogadas</span></div>
+      <div class="bars" id="bars"></div>
+      <ul class="log" id="log"></ul>
+    </section>
+  </aside>
+</main>
+<footer>Placar e configurações ficam salvos neste navegador.</footer>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="ovt">
+  <div class="dlg">
+    <div class="big" id="ovi"></div>
+    <h2 id="ovt"></h2>
+    <p id="ovp"></p>
+    <div class="actions" id="ova"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const other = p => p === 'X' ? 'O' : 'X';
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const S = Object.assign({mode:'cpu', diff:'medio', fmt:1, variant:'classico', blitz:false, sound:true, nX:'Você', nO:'Amigo'}, store.get('velha.cfg', {}));
+const ST = Object.assign({X:0, O:0, E:0, T:0, log:[]}, store.get('velha.stats', {}));
+const DIFF = {facil:'fácil', medio:'médio', dificil:'impossível'};
+const BLITZ = 8000;
+const MAXINF = 40;
+
+const board = $('#board'), wline = $('#wline');
+board.innerHTML = Array.from({length:9}, (_, i) => `<button class="cell" type="button" role="gridcell" style="--k:${i}" data-i="${i}"></button>`).join('');
+const cells = [...board.children];
+
+let G = null, cpuT = 0, timers = [], lineCells = null, ovT = 0;
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const name = p => p === 'O' && S.mode === 'cpu' ? 'CPU' : (p === 'X' ? S.nX : S.nO) || `Jogador ${p}`;
+const isCpu = () => S.mode === 'cpu' && G.turn === 'O';
+const mkSvg = (p, cls = '') => p === 'X'
+  ? `<svg class="mk x ${cls}" viewBox="0 0 100 100"><path pathLength="1" d="M24 24L76 76"/><path pathLength="1" d="M76 24L24 76"/></svg>`
+  : `<svg class="mk o ${cls}" viewBox="0 0 100 100"><circle pathLength="1" cx="50" cy="50" r="28" transform="rotate(-90 50 50)"/></svg>`;
+
+/* ---------- regras ---------- */
+function winner(b) {
+  for (const l of LINES) if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[1]] === b[l[2]]) return l;
+  return null;
+}
+function apply(b, q, i, p) {
+  const nb = b.slice(), nq = {X:q.X.slice(), O:q.O.slice()};
+  nb[i] = p; nq[p].push(i);
+  let removed = -1;
+  if (S.variant === 'infinito' && nq[p].length > 3) { removed = nq[p].shift(); nb[removed] = ''; }
+  return {b:nb, q:nq, removed};
+}
+const empties = b => b.reduce((a, v, i) => (v ? a : (a.push(i), a)), []);
+
+/* ---------- CPU (minimax com poda alfa-beta) ---------- */
+function nega(b, q, p, d, a, be) {
+  const em = empties(b);
+  if (!em.length || d === 0) return 0;
+  let m = -Infinity;
+  for (const i of em) {
+    const n = apply(b, q, i, p);
+    const s = winner(n.b) ? 100 + d : -nega(n.b, n.q, other(p), d - 1, -be, -a);
+    if (s > m) m = s;
+    if (m > a) a = m;
+    if (a >= be) break;
+  }
+  return m;
+}
+function scored(p) {
+  const D = S.variant === 'infinito' ? 7 : 9;
+  return empties(G.b).map(i => {
+    const n = apply(G.b, G.q, i, p);
+    return {i, s: winner(n.b) ? 100 + D : -nega(n.b, n.q, other(p), D - 1, -Infinity, Infinity)};
+  });
+}
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+function cpuPick() {
+  const em = empties(G.b);
+  const finds = p => em.find(i => winner(apply(G.b, G.q, i, p).b));
+  const r = Math.random();
+  if (S.diff === 'facil') {
+    const w = finds('O');
+    if (w !== undefined && r < .5) return w;
+    return pick(em);
+  }
+  if (S.diff === 'medio') {
+    const w = finds('O'); if (w !== undefined) return w;
+    const bl = finds('X'); if (bl !== undefined && r < .85) return bl;
+    if (r > .55) return pick(em);
+  }
+  const sc = scored('O');
+  const top = Math.max(...sc.map(x => x.s));
+  return pick(sc.filter(x => x.s === top)).i;
+}
+
+/* ---------- som ---------- */
+let ac = null;
+function tone(f, d = .12, type = 'triangle', t0 = 0, vol = .14) {
+  if (!S.sound) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + t0;
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + .02);
+  } catch (e) {}
+}
+const sfx = {
+  X: () => { tone(540, .09); tone(720, .08, 'triangle', .06, .08); },
+  O: () => { tone(400, .14); tone(300, .1, 'triangle', .07, .07); },
+  win: () => [523, 659, 784, 1046].forEach((f, k) => tone(f, .25, 'triangle', k * .1)),
+  champ: () => [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, k) => tone(f, .28, 'square', k * .11, .06)),
+  draw: () => { tone(330, .2, 'sine'); tone(250, .3, 'sine', .18); },
+  bad: () => tone(130, .12, 'square', 0, .05),
+  tick: () => tone(900, .04, 'square', 0, .03),
+  gone: () => tone(220, .15, 'sine', 0, .06)
+};
+const sndIcon = () => {
+  $('#snd').innerHTML = S.sound
+    ? '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>'
+    : '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+  $('#snd').setAttribute('aria-label', S.sound ? 'Som ligado' : 'Som desligado');
+};
+
+/* ---------- confete ---------- */
+const cv = $('#fx'), cx = cv.getContext('2d');
+let parts = [], raf = 0;
+function confetti(n = 140, spread = 1) {
+  if (reduce) return;
+  const dpr = devicePixelRatio || 1;
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cols = ['#ff4d6d', '#ffc53d', '#ffffff', '#7ce0ff', '#2347ff'];
+  const r = $('#wrap').getBoundingClientRect();
+  for (let k = 0; k < n; k++) parts.push({
+    x: r.left + r.width / 2 + (Math.random() - .5) * r.width * .6 * spread,
+    y: r.top + r.height * .45,
+    vx: (Math.random() - .5) * 16 * spread, vy: -Math.random() * 15 - 5,
+    s: 6 + Math.random() * 7, rot: Math.random() * 6, vr: (Math.random() - .5) * .4,
+    c: cols[k % cols.length], sh: Math.random() < .3
+  });
+  if (!raf) raf = requestAnimationFrame(tick);
+}
+function tick() {
+  cx.clearRect(0, 0, innerWidth, innerHeight);
+  for (const p of parts) {
+    p.vy += .38; p.vx *= .985; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+    cx.save(); cx.translate(p.x, p.y); cx.rotate(p.rot); cx.fillStyle = p.c;
+    if (p.sh) { cx.beginPath(); cx.arc(0, 0, p.s / 2, 0, 7); cx.fill(); }
+    else cx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2);
+    cx.restore();
+  }
+  parts = parts.filter(p => p.y < innerHeight + 30);
+  raf = parts.length ? requestAnimationFrame(tick) : 0;
+  if (!raf) cx.clearRect(0, 0, innerWidth, innerHeight);
+}
+
+/* ---------- utilidades de UI ---------- */
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+function replay(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+function save() { store.set('velha.stats', ST); }
+
+/* ---------- desenho ---------- */
+function render(o = {}) {
+  board.dataset.turn = G.turn;
+  board.classList.toggle('lock', G.over || isCpu());
+  board.classList.remove('wX', 'wO', 'dim');
+  const oldIdx = S.variant === 'infinito' && !G.over && G.q[G.turn].length === 3 ? G.q[G.turn][0] : -1;
+  cells.forEach((c, i) => {
+    const p = G.b[i];
+    c.className = 'cell' + (i === oldIdx ? ' old' : '');
+    c.innerHTML = p ? mkSvg(p, i === o.fresh ? 'draw' : '') : (i === o.gone ? mkSvg(o.goneP, 'gone') : '');
+    const r = Math.floor(i / 3) + 1, k = i % 3 + 1;
+    c.setAttribute('aria-label', `Linha ${r}, coluna ${k}: ${p || 'vazia'}${i === oldIdx ? ', vai sumir' : ''}`);
+  });
+  if (o.enter) replay(board, 'enter');
+  if (!lineCells) wline.innerHTML = '';
+}
+function hud() {
+  $('#nX').textContent = name('X');
+  $('#nO').textContent = name('O');
+  $('#pO').title = S.mode === 'cpu' ? `CPU no nível ${DIFF[S.diff]}` : '';
+  $('#mid').title = S.mode === 'cpu' ? `CPU: ${DIFF[S.diff]}` : '';
+  for (const p of ['X', 'O']) {
+    const el = $('#s' + p);
+    if (el.textContent !== String(G.pts[p])) { el.textContent = G.pts[p]; replay(el, 'bump'); }
+    $('#p' + p).classList.toggle('on', !G.over && G.turn === p);
+  }
+  $('#mid').innerHTML = S.fmt > 1
+    ? `<b>${G.round}/${S.fmt}</b>partida<br>${G.pts.E} empate${G.pts.E === 1 ? '' : 's'}`
+    : `<b>${G.round}</b>partida<br>${G.pts.E} empate${G.pts.E === 1 ? '' : 's'}`;
+  const st = $('#status');
+  if (G.over) {
+    const p = G.lastWin;
+    st.innerHTML = p ? `<span class="dot" style="background:var(--${p.toLowerCase()})"></span>${esc(name(p))} venceu!` : 'Deu velha! Empate.';
+  } else if (isCpu()) {
+    st.innerHTML = `<span class="dot" style="background:var(--o)"></span><span class="dots">CPU pensando</span>`;
+  } else {
+    st.innerHTML = `<span class="dot" style="background:var(--${G.turn.toLowerCase()})"></span>Vez de ${esc(name(G.turn))}`;
+  }
+  $('#pips').innerHTML = S.fmt > 1 ? Array.from({length:S.fmt}, (_, k) => `<span class="${G.results[k] || ''}" title="Partida ${k + 1}"></span>`).join('') : '';
+  $('#undo').disabled = G.over || !G.hist.length;
+  $('#next').textContent = G.over && !G.seriesOver ? 'Próxima partida' : (S.fmt > 1 ? (G.over ? 'Novo campeonato' : 'Reiniciar campeonato') : 'Nova partida');
+}
+function drawLine(l, anim) {
+  lineCells = l;
+  const br = $('#wrap').getBoundingClientRect();
+  const c = i => { const r = cells[i].getBoundingClientRect(); return [r.left - br.left + r.width / 2, r.top - br.top + r.height / 2, r.width]; };
+  const [x1, y1, w] = c(l[0]), [x2, y2] = c(l[2]);
+  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), ext = w * .38;
+  const ax = x1 - dx / len * ext, ay = y1 - dy / len * ext, bx = x2 + dx / len * ext, by = y2 + dy / len * ext;
+  const col = G.lastWin === 'X' ? 'var(--x)' : 'var(--o)';
+  wline.setAttribute('viewBox', `0 0 ${br.width} ${br.height}`);
+  wline.innerHTML = `<line class="a" pathLength="1" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/><line class="b" pathLength="1" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" style="stroke:${col}"/>`;
+  wline.classList.toggle('draw', !!anim);
+  if (anim) replay(wline, 'draw');
+}
+addEventListener('resize', () => {
+  if (lineCells && G.over) drawLine(lineCells, false);
+  const dpr = devicePixelRatio || 1; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+});
+
+/* ---------- cronômetro ---------- */
+function stopTimer() { timers.forEach(clearTimeout); timers = []; $('#timer').classList.remove('show', 'hurry'); }
+function startTimer() {
+  stopTimer();
+  if (!S.blitz || G.over || isCpu()) return;
+  const t = $('#timer'), bar = $('#tbar');
+  t.classList.add('show');
+  bar.style.transition = 'none'; bar.style.width = '100%'; void bar.offsetWidth;
+  bar.style.transition = `width ${BLITZ}ms linear`; bar.style.width = '0%';
+  timers.push(setTimeout(() => t.classList.add('hurry'), BLITZ - 3000));
+  for (let s = 3; s >= 1; s--) timers.push(setTimeout(sfx.tick, BLITZ - s * 1000));
+  timers.push(setTimeout(() => { toast('Tempo esgotado! Casa sorteada.'); play(pick(empties(G.b)), 'tempo'); }, BLITZ));
+}
+
+/* ---------- fluxo do jogo ---------- */
+function newSeries() {
+  G = {pts:{X:0, O:0, E:0}, results:[], round:1, starter:'X'};
+  startRound();
+}
+function startRound() {
+  clearTimeout(cpuT); clearTimeout(ovT); hideOv();
+  Object.assign(G, {b:Array(9).fill(''), q:{X:[], O:[]}, hist:[], over:false, seriesOver:false, moves:0, lastWin:null, turn:G.starter});
+  lineCells = null;
+  render({enter:true}); hud(); startTimer(); maybeCpu();
+}
+function nextRound() {
+  if (S.fmt > 1 && G.seriesOver) return newSeries();
+  G.round++; G.starter = other(G.starter);
+  if (S.fmt === 1) G.results = [];
+  startRound();
+}
+function maybeCpu() {
+  if (G.over || !isCpu()) return;
+  cpuT = setTimeout(() => play(cpuPick(), 'cpu'), 450 + Math.random() * 450);
+}
+function play(i, by = 'humano') {
+  if (G.over || G.b[i]) { if (by === 'humano') { replay(board, 'shake'); sfx.bad(); } return; }
+  if (by === 'humano' && isCpu()) return;
+  stopTimer();
+  G.hist.push({b:G.b, q:G.q, turn:G.turn, moves:G.moves});
+  const p = G.turn, n = apply(G.b, G.q, i, p);
+  G.b = n.b; G.q = n.q; G.moves++;
+  sfx[p]();
+  if (n.removed >= 0) setTimeout(sfx.gone, 120);
+  const w = winner(G.b);
+  if (!w) G.turn = other(p);
+  render({fresh:i, gone:n.removed, goneP:p});
+  if (w) return finish(p, w);
+  if (!G.b.includes('')) return finish(null);
+  if (S.variant === 'infinito' && G.moves >= MAXINF) { toast(`Limite de ${MAXINF} jogadas: empate.`); return finish(null); }
+  hud(); startTimer(); maybeCpu();
+}
+function finish(p, line) {
+  G.over = true; G.lastWin = p; stopTimer(); clearTimeout(cpuT);
+  board.classList.add('lock');
+  if (p) {
+    G.pts[p]++; ST[p]++;
+    drawLine(line, true);
+    line.forEach(i => cells[i].classList.add('win'));
+    board.classList.add('w' + p, 'dim');
+    setTimeout(sfx.win, 250);
+    setTimeout(() => confetti(110), 350);
+  } else {
+    G.pts.E++; ST.E++;
+    replay(board, 'wobble'); sfx.draw();
+  }
+  G.results.push(p || 'E');
+  ST.T++;
+  ST.log.unshift({w: p ? name(p) : null, p, v:S.variant, t:Date.now()});
+  ST.log = ST.log.slice(0, 8);
+  save(); stats();
+  const maj = Math.floor(S.fmt / 2) + 1;
+  G.seriesOver = S.fmt === 1 || G.pts.X >= maj || G.pts.O >= maj || G.round >= S.fmt;
+  hud();
+  ovT = setTimeout(showResult, p ? 1300 : 900);
+}
+
+/* ---------- janela de resultado ---------- */
+function showResult() {
+  const p = G.lastWin, maj = Math.floor(S.fmt / 2) + 1;
+  let icon = p ? mkSvg(p, 'draw') : `${mkSvg('X', 'draw')}`, title, text, btns;
+  if (!p) icon = `<svg class="mk" viewBox="0 0 100 100" style="stroke:var(--muted)"><path class="" pathLength="1" d="M28 50h44" style="animation:dr .4s both"/></svg>`;
+  if (S.fmt === 1) {
+    title = p ? `${esc(name(p))} venceu!` : 'Deu velha!';
+    text = p ? `Vitória em ${G.moves} jogadas. Placar da sessão: ${G.pts.X} × ${G.pts.O}.` : `Ninguém fechou uma linha. Placar da sessão: ${G.pts.X} × ${G.pts.O}.`;
+    btns = `<button class="btn" data-a="close" type="button">Ver tabuleiro</button><button class="btn go" data-a="next" type="button">Jogar de novo</button>`;
+  } else if (!G.seriesOver) {
+    title = p ? `Ponto para ${esc(name(p))}!` : 'Deu velha!';
+    text = `Campeonato: ${G.pts.X} × ${G.pts.O}. Quem chegar a ${maj} vitórias leva. Próxima: partida ${G.round + 1} de ${S.fmt}.`;
+    btns = `<button class="btn" data-a="close" type="button">Ver tabuleiro</button><button class="btn go" data-a="next" type="button">Próxima partida</button>`;
+  } else {
+    const ch = G.pts.X >= maj ? 'X' : G.pts.O >= maj ? 'O' : null;
+    if (ch) {
+      icon = `<svg viewBox="0 0 64 64" style="width:64%;height:64%"><path d="M16 10h32v10a16 16 0 0 1-32 0z" fill="var(--o)"/><path d="M16 14H8a8 8 0 0 0 8 12M48 14h8a8 8 0 0 1-8 12" fill="none" stroke="var(--o)" stroke-width="4"/><rect x="28" y="36" width="8" height="10" fill="var(--o)"/><rect x="18" y="46" width="28" height="8" rx="3" fill="var(--${ch.toLowerCase()})"/></svg>`;
+      title = `Campeão: ${esc(name(ch))}!`;
+      text = `Venceu o melhor de ${S.fmt} por ${G.pts[ch]} × ${G.pts[other(ch)]}${G.pts.E ? `, com ${G.pts.E} empate${G.pts.E > 1 ? 's' : ''}` : ''}.`;
+      sfx.champ(); confetti(260, 1.8);
+    } else {
+      title = 'Sem campeão';
+      text = `Depois de ${S.fmt} partidas ninguém chegou a ${maj} vitórias (${G.pts.X} × ${G.pts.O}, ${G.pts.E} empates).`;
+    }
+    btns = `<button class="btn" data-a="close" type="button">Ver tabuleiro</button><button class="btn go" data-a="next" type="button">Novo campeonato</button>`;
+  }
+  $('#ovi').innerHTML = icon; $('#ovt').innerHTML = title; $('#ovp').textContent = text; $('#ova').innerHTML = btns;
+  $('#ov').classList.add('show');
+  setTimeout(() => $('#ova .go').focus(), 50);
+}
+function hideOv() { $('#ov').classList.remove('show'); }
+$('#ova').addEventListener('click', e => {
+  const a = e.target.closest('button')?.dataset.a;
+  if (a === 'close') { hideOv(); $('#next').focus(); }
+  if (a === 'next') nextRound();
+});
+$('#ov').addEventListener('click', e => { if (e.target.id === 'ov') hideOv(); });
+
+/* ---------- placar ---------- */
+function stats() {
+  $('#tot').textContent = ST.T;
+  const pc = v => ST.T ? Math.round(v / ST.T * 100) : 0;
+  const rows = [['Vitórias do X', ST.X, 'var(--x)'], ['Vitórias do O', ST.O, 'var(--o)'], ['Empates', ST.E, 'var(--muted)']];
+  $('#bars').innerHTML = rows.map(([l, v, c]) => `<div class="bar"><div><span>${l}</span><em>${v} · ${pc(v)}%</em></div><i><b style="background:${c}" data-w="${pc(v)}"></b></i></div>`).join('');
+  requestAnimationFrame(() => document.querySelectorAll('#bars b').forEach(b => { b.style.width = b.dataset.w + '%'; }));
+  const hm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  $('#log').innerHTML = ST.log.map(r => `<li><i class="dot" style="background:${r.p ? `var(--${r.p.toLowerCase()})` : 'var(--muted)'}"></i><span>${r.w ? esc(r.w) + ' venceu' : 'Empate'}${r.v === 'infinito' ? ' · infinito' : ''}</span><time>${hm(r.t)}</time></li>`).join('');
+}
+$('#reset').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (b.dataset.sure) {
+    Object.assign(ST, {X:0, O:0, E:0, T:0, log:[]}); save(); stats();
+    b.textContent = 'Zerar'; delete b.dataset.sure; toast('Placar geral zerado.');
+  } else {
+    b.dataset.sure = 1; b.textContent = 'Confirmar?';
+    setTimeout(() => { b.textContent = 'Zerar'; delete b.dataset.sure; }, 3000);
+  }
+});
+
+/* ---------- configuração ---------- */
+const form = $('#cfg');
+function fillForm() {
+  for (const k of ['mode', 'diff', 'fmt', 'variant']) { const r = form.querySelector(`[name=${k}][value="${S[k]}"]`); if (r) r.checked = true; }
+  form.blitz.checked = S.blitz; form.nX.value = S.nX; form.nO.value = S.nO;
+  syncForm();
+}
+function syncForm() {
+  const cpu = form.mode.value === 'cpu';
+  $('#fdiff').style.display = cpu ? '' : 'none';
+  form.nO.disabled = cpu;
+  if (cpu) form.nO.placeholder = 'CPU'; else form.nO.placeholder = 'Jogador O';
+  form.nX.placeholder = 'Jogador X';
+  $('#vhint').textContent = form.variant.value === 'infinito'
+    ? 'Cada jogador mantém só 3 marcas: ao colocar a 4ª, a mais antiga some. A que vai sumir fica piscando.'
+    : 'Regras tradicionais: três iguais em linha, coluna ou diagonal vencem.';
+}
+form.addEventListener('change', syncForm);
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  Object.assign(S, {mode:form.mode.value, diff:form.diff.value, fmt:+form.fmt.value, variant:form.variant.value, blitz:form.blitz.checked,
+    nX:form.nX.value.trim() || 'Jogador X', nO:form.nO.value.trim() || 'Jogador O'});
+  store.set('velha.cfg', S);
+  newSeries();
+  toast(S.fmt > 1 ? `Campeonato melhor de ${S.fmt} começou!` : 'Nova partida!');
+  if (innerWidth < 900) $('.stage').scrollIntoView({behavior: reduce ? 'auto' : 'smooth'});
+});
+
+/* ---------- controles ---------- */
+board.addEventListener('click', e => { const c = e.target.closest('.cell'); if (c) play(+c.dataset.i); });
+board.addEventListener('keydown', e => {
+  const i = cells.indexOf(document.activeElement); if (i < 0) return;
+  const mv = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-3, ArrowDown:3}[e.key];
+  if (mv === undefined) return;
+  const j = i + mv;
+  if (j < 0 || j > 8 || (Math.abs(mv) === 1 && Math.floor(j / 3) !== Math.floor(i / 3))) return;
+  e.preventDefault(); cells[j].focus();
+});
+function undo() {
+  if (G.over || !G.hist.length) return;
+  clearTimeout(cpuT);
+  let s = G.hist.pop();
+  if (S.mode === 'cpu' && s.turn === 'O' && G.hist.length) s = G.hist.pop();
+  Object.assign(G, {b:s.b, q:s.q, turn:s.turn, moves:s.moves});
+  render(); hud(); startTimer(); maybeCpu();
+  tone(300, .08, 'sine');
+}
+$('#undo').addEventListener('click', undo);
+$('#next').addEventListener('click', () => {
+  if (G.over) return nextRound();
+  if (S.fmt > 1) return newSeries();
+  nextRound();
+});
+$('#snd').addEventListener('click', () => { S.sound = !S.sound; store.set('velha.cfg', S); sndIcon(); tone(660, .08); });
+addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ($('#ov').classList.contains('show')) { if (e.key === 'Escape') hideOv(); return; }
+  if (/^[1-9]$/.test(e.key)) { play(+e.key - 1); cells[+e.key - 1].focus(); }
+  else if (e.key === 'u' || e.key === 'U') undo();
+  else if (e.key === 'n' || e.key === 'N') $('#next').click();
+});
+
+sndIcon(); fillForm(); stats(); newSeries();
+}
+</script>
+</body>
+</html>
